@@ -32,4 +32,37 @@ const episodes = defineCollection({
     }),
 });
 
-export const collections = { episodes };
+// Co-working directory (/coworking/). One file per space; the body is the "feel" paragraph.
+// Photos: src/assets/spaces/<slug>.jpg (credited on the page with photoCredit).
+export const OFFERS = {
+  'day-pass': 'Day passes',
+  'hot-desk': 'Hot desks',
+  'dedicated-desk': 'Dedicated desks',
+  'private-office': 'Private offices',
+  'virtual-address': 'Virtual address',
+  membership: 'Membership by application',
+} as const;
+
+const spaces = defineCollection({
+  loader: glob({ pattern: '**/[^_]*.md', base: './src/content/spaces' }),
+  schema: z.object({
+    name: z.string(),
+    order: z.number().default(100),
+    region: z.string(), // e.g. "Greater Victoria"; groups the list and drives the region filter
+    city: z.string(), // the area filter within a region
+    neighbourhood: z.string(),
+    address: z.string().optional(),
+    website: z.url(),
+    rates: z.url(),
+    instagram: z.url().optional(),
+    bestFor: z.string(),
+    highlights: z.string(),
+    offers: z.array(z.enum(Object.keys(OFFERS) as [keyof typeof OFFERS, ...(keyof typeof OFFERS)[]])),
+    photoCredit: z.string().optional(),
+    episode: z.string().optional(), // slug of a related episode, if a guest runs or works from the space
+    lastChecked: z.coerce.date(),
+    draft: z.boolean().default(false),
+  }),
+});
+
+export const collections = { episodes, spaces };
