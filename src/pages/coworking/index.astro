@@ -1,0 +1,49 @@
+---
+// BC Co-Working: every space in BC. Region and town pages: ./[place].astro. Data: src/content/spaces/*.md.
+import CoworkingDirectory from '../../components/CoworkingDirectory.astro';
+import { getSpaces, placesOf, listOf } from '../../lib/coworking';
+
+const spaces = await getSpaces();
+const places = placesOf(spaces);
+const towns = places.flatMap((r) => r.towns.map((t) => t.name));
+
+// Towns named in copy must exist in the data, so the page never promises a place it doesn't list.
+const named = ['Vancouver', 'Victoria', 'Kelowna', 'Squamish', 'Nelson', 'Whistler', 'Nanaimo', 'Kamloops', 'Revelstoke', 'Prince George', 'Terrace'];
+const missing = named.filter((t) => !towns.includes(t));
+if (missing.length) throw new Error(`coworking/index.astro names towns with no spaces: ${missing.join(', ')}`);
+
+const faq = [
+  {
+    q: 'What is a coworking day pass?',
+    a: 'A day pass lets you use a coworking space for a single day, usually at a shared desk with Wi-Fi and access to the common areas. It is the easiest way to try a space before you commit, or to get work done while you travel. Use the Day passes filter to see which spaces offer one.',
+  },
+  {
+    q: 'What is the difference between a hot desk, a dedicated desk and a private office?',
+    a: 'A hot desk is any open seat in the shared area, first come, first served. A dedicated desk is yours alone, so you can leave your monitor and your things set up. A private office is a room with a door for you or your team. Most spaces offer a mix, and many let you move up as you grow.',
+  },
+  {
+    q: 'How much does coworking cost in BC?',
+    a: 'It depends on the city, the space and the plan, and rates change often, so we do not list prices. Every space in this guide has a See current rates link to its own pricing page.',
+  },
+  {
+    q: 'How do I choose a coworking space?',
+    a: 'Start with location and how often you will be there. Then think about the people: some spaces are built around tech founders, others around creatives, social-impact teams or remote workers. Go in on a day pass, take a call from a phone booth, and see whether it feels like somewhere you want to show up.',
+  },
+  {
+    q: 'Is there coworking outside Vancouver and Victoria?',
+    a: `Yes. This guide covers ${towns.length} towns and cities, including ${listOf(named.slice(3))}. Pick a region to see what is near you.`,
+  },
+];
+---
+
+<CoworkingDirectory
+  spaces={spaces}
+  places={places}
+  pageTitle="Coworking Spaces in BC: Vancouver, Victoria, Kelowna · Built West"
+  description={`${spaces.length} coworking spaces across BC, from Vancouver and Victoria to Kelowna, Squamish and Nelson. What each feels like, what it offers, and where to check current rates.`}
+  display="Where BC builds."
+  keyline="Coworking spaces across British Columbia"
+  lede={`The coworking spaces where founders, freelancers and small teams across BC get the work done: ${spaces.length} spaces in ${towns.length} towns and cities, from Vancouver and Victoria to Kelowna, Squamish and Nelson.`}
+  crumbs={[{ name: 'BC Co-Working', href: '/coworking/' }]}
+  faq={faq}
+/>

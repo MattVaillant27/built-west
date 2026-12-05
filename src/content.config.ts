@@ -44,17 +44,18 @@ export const OFFERS = {
   'open-studio': 'Open studio',
 } as const;
 
-// Region order on /coworking/, with the main city of each (listed first in its region).
-export const REGIONS: { name: string; main?: string }[] = [
-  { name: 'Metro Vancouver', main: 'Vancouver' },
-  { name: 'Greater Victoria', main: 'Victoria' },
-  { name: 'Vancouver Island' },
-  { name: 'Sea to Sky' },
-  { name: 'Fraser Valley' },
-  { name: 'Okanagan', main: 'Kelowna' },
-  { name: 'Thompson-Shuswap', main: 'Kamloops' },
-  { name: 'Kootenays and Columbia', main: 'Nelson' },
-  { name: 'Northern BC', main: 'Prince George' },
+// Region order on /coworking/, each region's main city (listed first), and the wording its pages use:
+// `in` for titles ("Coworking spaces in the Okanagan"), `where` for the display headline.
+export const REGIONS: { name: string; main?: string; in: string; where: string }[] = [
+  { name: 'Metro Vancouver', main: 'Vancouver', in: 'in Metro Vancouver', where: 'Where Metro Vancouver builds.' },
+  { name: 'Greater Victoria', main: 'Victoria', in: 'in Greater Victoria', where: 'Where Victoria builds.' },
+  { name: 'Vancouver Island', in: 'on Vancouver Island', where: 'Where the Island builds.' },
+  { name: 'Sea to Sky', in: 'in the Sea to Sky', where: 'Where the Sea to Sky builds.' },
+  { name: 'Fraser Valley', in: 'in the Fraser Valley', where: 'Where the Valley builds.' },
+  { name: 'Okanagan', main: 'Kelowna', in: 'in the Okanagan', where: 'Where the Okanagan builds.' },
+  { name: 'Thompson-Shuswap', main: 'Kamloops', in: 'in the Thompson-Shuswap', where: 'Where the Thompson-Shuswap builds.' },
+  { name: 'Kootenays and Columbia', main: 'Nelson', in: 'in the Kootenays and Columbia', where: 'Where the Kootenays build.' },
+  { name: 'Northern BC', main: 'Prince George', in: 'in Northern BC', where: 'Where the North builds.' },
 ];
 
 const spaces = defineCollection({

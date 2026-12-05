@@ -1,0 +1,356 @@
+---
+// The BC Co-Working directory, shared by /coworking/ (all of BC), /coworking/<region>/ and /coworking/<town>/.
+// Region and town filters are links to real pages (each can rank for "coworking <place>"); Day passes is an in-page toggle.
+import type { ImageMetadata } from 'astro';
+import { Picture, getImage } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import BrandIcon from './BrandIcon.astro';
+import { OFFERS } from '../content.config';
+import { SITE } from '../site';
+import { type Space, type Region, regionInfo, slugify, lastUpdated } from '../lib/coworking';
+
+interface Crumb { name: string; href: string }
+interface Faq { q: string; a: string }
+interface Props {
+  spaces: Space[]; // the spaces this page lists
+  places: Region[]; // every region and town, for the filter links
+  region?: string; // current region name (region and town pages)
+  town?: string; // current town name (town pages)
+  pageTitle: string;
+  description: string;
+  display: string; // large display headline, e.g. "Where Kelowna builds."
+  keyline: string; // the searchable part of the h1, e.g. "Coworking spaces in Kelowna, BC"
+  lede: string;
+  crumbs: Crumb[];
+  faq?: Faq[];
+}
+const { spaces, places, region, town, pageTitle, description, display, keyline, lede, crumbs, faq } = Astro.props;
+
+// Photos: src/assets/spaces/<slug>.jpg (credited on the page; Matt takes one down if a space asks).
+const photos = import.meta.glob<{ default: ImageMetadata }>('../assets/spaces/*.{jpg,jpeg,png,webp}', { eager: true });
+const photoFor = (slug: string) =>
+  Object.entries(photos).find(([p]) => p.split('/').pop()!.replace(/\.\w+$/, '') === slug)?.[1].default;
+
+const site = Astro.site!;
+const pageUrl = new URL(Astro.url.pathname, site).toString();
+const fmt = (d: Date) => d.toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const updated = lastUpdated(spaces);
+const current = places.find((r) => r.name === region);
+const groups = town
+  ? [{ title: `Coworking in ${town}`, key: slugify(town), spaces }]
+  : [...new Set(spaces.map((s) => s.data.region))].map((r) => ({ title: `Coworking ${regionInfo(r).in}`, key: slugify(r), spaces: spaces.filter((s) => s.data.region === r) }));
+
+// Structured data: the page, its breadcrumb trail, the list of spaces, and the FAQ where there is one.
+const items = await Promise.all(
+  spaces.map(async (s, i) => {
+    const d = s.data;
+    const photo = photoFor(s.id);
+    const img = photo ? new URL((await getImage({ src: photo, width: 1040, format: 'webp', quality: 70 })).src, site).toString() : undefined;
+    return {
+      '@type': 'ListItem',
+      position: i + 1,
+      item: {
+        '@type': 'LocalBusiness',
+        name: d.name,
+        url: d.website,
+        description: s.body?.trim(),
+        ...(img && { image: img }),
+        ...(d.instagram && { sameAs: [d.instagram] }),
+        address: { '@type': 'PostalAddress', ...(d.address && { streetAddress: d.address }), addressLocality: d.city, addressRegion: 'BC', addressCountry: 'CA' },
+      },
+    };
+  }),
+);
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      '@id': `${pageUrl}#page`,
+      url: pageUrl,
+      name: pageTitle.replace(/ · Built West$/, ''),
+      description,
+      dateModified: updated.toISOString().slice(0, 10),
+      isPartOf: { '@id': `${SITE.url}/#website` },
+      breadcrumb: { '@id': `${pageUrl}#breadcrumb` },
+      mainEntity: { '@id': `${pageUrl}#list` },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      '@id': `${pageUrl}#breadcrumb`,
+      itemListElement: [{ name: 'Home', href: '/' }, ...crumbs].map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: new URL(c.href, site).toString() })),
+    },
+    { '@type': 'ItemList', '@id': `${pageUrl}#list`, name: keyline, numberOfItems: spaces.length, itemListElement: items },
+    ...(faq?.length
+      ? [{ '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }]
+      : []),
+  ],
+};
+---
+
+<Base pageTitle={pageTitle} description={description}>
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+
+  <section class="page-hero">
+    <div class="wrap">
+      <nav aria-label="Breadcrumb">
+        <ol class="crumbs eyebrow">
+          {crumbs.map((c, i) => (
+            <li>{i < crumbs.length - 1 ? <a href={c.href}>{c.name}</a> : <span aria-current="page">{c.name}</span>}</li>
+          ))}
+        </ol>
+      </nav>
+      <h1><span class="h1 display">{display}</span> <span class="keyline">{keyline}</span></h1>
+      <hr class="rule" />
+      <p class="lede">{lede}</p>
+      <p class="meta">Rates change, so we link to each space’s own page rather than list prices. Last updated {fmt(updated)}.</p>
+    </div>
+  </section>
+
+  <section class="filters-wrap" aria-label="Browse by place">
+    <div class="wrap filters">
+      <div class="row">
+        <nav class="pills regions" aria-label="Regions">
+          <a class="pill chip" href="/coworking/" aria-current={!region ? 'page' : undefined}>All of BC</a>
+          {places.map((r) => (
+            <a class:list={['pill chip', { on: r.name === region }]} href={`/coworking/${r.slug}/`} aria-current={r.name === region && !town ? 'page' : undefined}>{r.name}</a>
+          ))}
+        </nav>
+        <div class="tools">
+          <button class="pill chip" type="button" data-daypass aria-pressed="false">Day passes</button>
+          <p class="count meta" aria-live="polite"><span>{spaces.length}</span> {spaces.length === 1 ? 'space' : 'spaces'}</p>
+        </div>
+      </div>
+      {current && current.towns.length > 1 && (
+        <nav class="towns" aria-label={`Towns ${regionInfo(current.name).in}`}>
+          <span class="eyebrow eyebrow--muted towns-label">Town</span>
+          <a class:list={['town', { on: !town }]} href={`/coworking/${current.slug}/`} aria-current={!town ? 'page' : undefined}>All</a>
+          {current.towns.map((t) => (
+            <a class:list={['town', { on: t.name === town }]} href={`/coworking/${t.slug}/`} aria-current={t.name === town ? 'page' : undefined}>{t.name}</a>
+          ))}
+        </nav>
+      )}
+    </div>
+  </section>
+
+  {groups.map((g) => (
+    <section class="section section--flush-top group" data-group>
+      <div class="wrap">
+        <h2 class="eyebrow divider-label group-title">{g.title}</h2>
+        <ol class="spaces">
+          {g.spaces.map((s) => {
+            const d = s.data;
+            const photo = photoFor(s.id);
+            return (
+              <li class="space" id={s.id} data-daypass={d.offers.includes('day-pass') ? '1' : '0'}>
+                <figure class="media">
+                  {photo ? (
+                    <Picture src={photo} alt={`Inside ${d.name}, ${d.neighbourhood}, ${d.city}`} formats={['avif', 'webp']} widths={[480, 720, 1040]} sizes="(min-width: 960px) 520px, 100vw" quality={70} class="photo" />
+                  ) : (
+                    <div class="photo placeholder navy tex" role="img" aria-label={`${d.name}, photo to come`}>
+                      <span class="ph-name">{d.name}</span>
+                      <span class="ph-note">Photo to come</span>
+                    </div>
+                  )}
+                  {photo && d.photoCredit && <figcaption class="credit">Photo: {d.photoCredit}</figcaption>}
+                </figure>
+                <div class="body">
+                  <p class="eyebrow eyebrow--muted">{d.city} · {d.neighbourhood}</p>
+                  <h3><a href={d.website} rel="noopener">{d.name}</a></h3>
+                  <p class="best">Best for: {d.bestFor}</p>
+                  <p class="vibe">{s.body?.trim()}</p>
+                  <hr class="rule" />
+                  <p class="highlights">{d.highlights}</p>
+                  <ul class="offers" aria-label="What they offer">{d.offers.map((o) => <li>{OFFERS[o]}</li>)}</ul>
+                  {d.address && <p class="meta addr">{d.address}</p>}
+                  <div class="actions">
+                    <a class="btn btn--sm" href={d.rates} rel="noopener">See current rates <span class="arrow" aria-hidden="true"></span></a>
+                    <a class="link" href={d.website} rel="noopener">Website</a>
+                    {d.instagram && <a class="ig" href={d.instagram} rel="noopener" aria-label={`${d.name} on Instagram`}><BrandIcon name="Instagram" /></a>}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
+  ))}
+
+  <p class="wrap empty meta" hidden>None of these spaces list day passes. <button type="button" class="link reset">Show all spaces</button></p>
+
+  {faq?.length && (
+    <section class="section faq-wrap">
+      <div class="wrap faq">
+        <div>
+          <p class="eyebrow eyebrow--muted">Good to know</p>
+          <h2 class="h2">Coworking questions, answered.</h2>
+          <hr class="rule" />
+        </div>
+        <div class="faq-list">
+          {faq.map((f) => (
+            <div class="qa">
+              <h3>{f.q}</h3>
+              <p>{f.a}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="navy tex section">
+    <div class="wrap suggest">
+      <div>
+        <p class="eyebrow">Missing a space?</p>
+        <h2 class="statement">Run a space we should know about?</h2>
+        <p class="sub">Tell us about it. We add spaces across BC as we find them, and we read every note.</p>
+      </div>
+      <form name="space" method="POST" action="/thanks/" data-netlify="true" netlify-honeypot="bot-field" data-ajax data-success="<strong>Thanks.</strong> We’ll take a look and be in touch.">
+        <input type="hidden" name="form-name" value="space" />
+        <p class="hp" aria-hidden="true"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
+        <div class="two">
+          <div class="field"><label for="sp-name">Your name</label><input id="sp-name" name="name" required autocomplete="name" /></div>
+          <div class="field"><label for="sp-email">Your email</label><input id="sp-email" name="email" type="email" required autocomplete="email" /></div>
+        </div>
+        <div class="two">
+          <div class="field"><label for="sp-space">Space name</label><input id="sp-space" name="space" required /></div>
+          <div class="field"><label for="sp-where">Town or city</label><input id="sp-where" name="where" required /></div>
+        </div>
+        <div class="field"><label for="sp-site">Website</label><input id="sp-site" name="website" type="url" placeholder="https://" /></div>
+        <button class="btn btn--inv" type="submit">Send <span class="arrow" aria-hidden="true"></span></button>
+        <p class="form-error" role="alert" hidden>That didn’t go through. Please try again, or email {SITE.email}.</p>
+      </form>
+    </div>
+  </section>
+</Base>
+
+<script>
+  // Old filter links (/coworking/?region=…&area=…) forward to the region or town page.
+  const q = new URLSearchParams(location.search);
+  if (location.pathname === '/coworking/' && (q.get('area') || q.get('region'))) {
+    const dest = `/coworking/${q.get('area') || q.get('region')}/${q.get('daypass') === '1' ? '?daypass=1' : ''}`;
+    location.replace(dest);
+  }
+
+  // On a phone the region row scrolls sideways: bring the current region into view.
+  const row = document.querySelector<HTMLElement>('.regions');
+  const on = row?.querySelector<HTMLElement>('.on, [aria-current="page"]');
+  if (row && on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+
+  // Day passes: an in-page toggle, kept in the URL (?daypass=1) and carried across the place links.
+  const toggle = document.querySelector<HTMLButtonElement>('[data-daypass]');
+  const items = [...document.querySelectorAll<HTMLElement>('.space')];
+  const groups = [...document.querySelectorAll<HTMLElement>('[data-group]')];
+  const placeLinks = [...document.querySelectorAll<HTMLAnchorElement>('.regions a, .towns a')];
+  const count = document.querySelector('.count');
+  const empty = document.querySelector<HTMLElement>('.empty');
+  let daypass = q.get('daypass') === '1';
+
+  const apply = () => {
+    let shown = 0;
+    for (const el of items) {
+      el.hidden = daypass && el.dataset.daypass !== '1';
+      if (!el.hidden) shown++;
+    }
+    groups.forEach((g) => (g.hidden = ![...g.querySelectorAll<HTMLElement>('.space')].some((el) => !el.hidden)));
+    toggle?.setAttribute('aria-pressed', String(daypass));
+    if (count) count.innerHTML = `<span>${shown}</span> ${shown === 1 ? 'space' : 'spaces'}`;
+    if (empty) empty.hidden = shown > 0;
+    placeLinks.forEach((a) => {
+      const u = new URL(a.href);
+      if (daypass) u.searchParams.set('daypass', '1');
+      else u.searchParams.delete('daypass');
+      a.href = u.pathname + u.search;
+    });
+    history.replaceState(null, '', daypass ? '?daypass=1' : location.pathname);
+  };
+  toggle?.addEventListener('click', () => { daypass = !daypass; apply(); });
+  document.querySelector('.reset')?.addEventListener('click', () => { daypass = false; apply(); });
+  apply();
+</script>
+
+<style>
+  .page-hero { padding: clamp(56px, 8vw, 112px) 0 clamp(32px, 4vw, 56px); }
+  .crumbs { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 0; }
+  .crumbs li + li::before { content: '›'; margin: 0 10px; color: var(--sage); }
+  .crumbs a { text-decoration: none; color: var(--coastal); }
+  .crumbs a:hover { color: var(--navy); }
+  h1 { margin: 20px 0 26px; }
+  h1 .display { display: block; max-width: 16ch; }
+  h1 .keyline { display: block; margin-top: 18px; font: 600 clamp(17px, 1.5vw, 21px)/1.35 var(--font-sans); letter-spacing: 0; color: var(--forest); }
+  .page-hero .rule { margin-bottom: 24px; }
+  .page-hero .lede { max-width: 62ch; }
+  .page-hero .meta { margin-top: 16px; max-width: 62ch; }
+
+  .filters-wrap { position: sticky; top: var(--header-h); z-index: 5; background: var(--cream); border-block: 1px solid var(--navy-15); margin-bottom: clamp(40px, 5vw, 64px); }
+  /* the header shrinks to 84px (+1px border) once the page scrolls (Header.astro) */
+  :global(body:has(.site-header.scrolled)) .filters-wrap { top: 85px; }
+  .filters { padding-block: 12px; }
+  .row { display: flex; align-items: flex-start; gap: 12px 24px; }
+  .regions { flex: 1; gap: 8px; }
+  .tools { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+  .chip { background: none; color: var(--navy); cursor: pointer; height: 34px; padding: 0 13px; white-space: nowrap; }
+  .chip[aria-pressed='true'], .chip[aria-current='page'], .chip.on { background: var(--navy); color: var(--white); border-color: var(--navy); }
+  .count { white-space: nowrap; }
+  .towns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--navy-08); }
+  .towns-label { margin-right: 4px; }
+  .town { padding: 4px 0; font: 600 14px var(--font-sans); color: var(--coastal); text-decoration: none; }
+  .town:hover { color: var(--navy); }
+  .town.on { color: var(--navy); text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+
+  .group-title { margin-bottom: 8px; }
+  .spaces { list-style: none; padding: 0; }
+  .space { display: grid; grid-template-columns: 5fr 6fr; gap: clamp(28px, 5vw, 72px); padding: clamp(32px, 4vw, 56px) 0; border-top: 1px solid var(--navy-15); }
+  .space:first-child { border-top: 0; }
+  .space[hidden], .group[hidden] { display: none; }
+
+  .media { margin: 0; position: relative; align-self: start; }
+  .media :global(.photo), .media :global(.photo img) { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 2px; display: block; }
+  .media .placeholder { display: grid; place-content: center; text-align: center; gap: 10px; padding: 24px; }
+  .ph-name { font: 600 clamp(26px, 3vw, 38px)/1.1 var(--font-display); color: var(--white); }
+  .ph-note { font: 600 11px var(--font-sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--white-70); }
+  .credit { font: 500 12px var(--font-sans); color: var(--coastal); margin-top: 8px; }
+
+  .body h3 { font-size: clamp(30px, 3.2vw, 44px); line-height: 1.05; letter-spacing: -0.01em; margin: 12px 0 10px; }
+  .body h3 a { text-decoration: none; }
+  .body h3 a:hover { text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  .best { font: 600 13px var(--font-sans); letter-spacing: 0.04em; color: var(--forest); margin-bottom: 18px; }
+  .vibe { font-size: 18px; line-height: 1.6; max-width: 58ch; }
+  .body .rule { margin: 24px 0 18px; }
+  .highlights { font-size: 15.5px; max-width: 58ch; }
+  .offers { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 6px 0; font: 600 11px var(--font-sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--coastal); }
+  .offers li + li::before { content: '·'; margin: 0 10px; color: var(--sage); }
+  .addr { margin-top: 10px; font-size: 14px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: 24px; }
+  .btn--sm { height: 44px; padding: 0 18px; font-size: 14px; }
+  .actions .link { font: 600 14px var(--font-sans); }
+  .ig { display: inline-flex; width: 22px; height: 22px; color: var(--navy); }
+  .ig:hover { color: var(--orange); }
+  .ig :global(svg) { width: 100%; height: 100%; }
+
+  .empty { padding-bottom: var(--section); }
+  .empty button { background: none; border: 0; padding: 0; font: inherit; color: var(--navy); cursor: pointer; }
+
+  .faq-wrap { border-top: 1px solid var(--navy-15); }
+  .faq { display: grid; grid-template-columns: 4fr 7fr; gap: 72px; align-items: start; }
+  .faq h2 { margin: 14px 0 20px; }
+  .faq-list { border-bottom: 1px solid var(--navy-15); }
+  .qa { padding: 26px 0; border-top: 1px solid var(--navy-15); }
+  .qa h3 { font-size: clamp(21px, 1.9vw, 26px); line-height: 1.2; margin-bottom: 10px; }
+  .qa p { max-width: 62ch; }
+
+  .suggest { display: grid; grid-template-columns: 5fr 6fr; gap: 72px; align-items: start; }
+  .suggest h2 { font-size: clamp(30px, 4vw, 52px); margin: 18px 0 20px; }
+  .sub { color: var(--white-90); max-width: 40ch; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+
+  @media (max-width: 959px) {
+    .space, .suggest, .faq { grid-template-columns: 1fr; gap: 24px; }
+    .two { grid-template-columns: 1fr; gap: 0; }
+    .filters-wrap { position: static; }
+    .row { flex-direction: column; gap: 10px; }
+    /* regions scroll sideways on a phone instead of stacking five rows deep */
+    .regions { flex-wrap: nowrap; overflow-x: auto; width: calc(100% + 2 * var(--pad)); margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 4px; scrollbar-width: none; }
+  }
+</style>

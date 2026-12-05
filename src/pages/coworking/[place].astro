@@ -1,0 +1,71 @@
+---
+// One page per region (/coworking/okanagan/) and per town in a region with more than one town (/coworking/kelowna/),
+// so each can rank for "coworking <place>". Built from src/content/spaces/*.md; adding a space adds it to its pages.
+import type { GetStaticPaths } from 'astro';
+import CoworkingDirectory from '../../components/CoworkingDirectory.astro';
+import { getSpaces, placesOf, regionInfo, listOf, type Region, type Town } from '../../lib/coworking';
+
+export const getStaticPaths = (async () => {
+  const places = placesOf(await getSpaces());
+  const paths = [
+    ...places.map((region) => ({ params: { place: region.slug }, props: { region, town: undefined as Town | undefined } })),
+    ...places.filter((r) => r.towns.length > 1).flatMap((region) => region.towns.map((town) => ({ params: { place: town.slug }, props: { region, town } }))),
+  ];
+  const seen = new Set<string>();
+  for (const p of paths) {
+    if (seen.has(p.params.place)) throw new Error(`Two coworking pages would share /coworking/${p.params.place}/`);
+    seen.add(p.params.place);
+  }
+  return paths;
+}) satisfies GetStaticPaths;
+
+const { region, town } = Astro.props as { region: Region; town?: Town };
+const all = await getSpaces();
+const places = placesOf(all);
+const info = regionInfo(region.name);
+const spaces = all.filter((s) => s.data.region === region.name && (!town || s.data.city === town.name));
+const n = spaces.length;  // pages exist only where there is at least one space
+const townNames = region.towns.map((t) => t.name);
+const hoods = [...new Set(spaces.map((s) => s.data.neighbourhood.replace(/\s*\(.*\)$/, '')))];
+
+const crumbs = [
+  { name: 'BC Co-Working', href: '/coworking/' },
+  { name: region.name, href: `/coworking/${region.slug}/` },
+  ...(town ? [{ name: town.name, href: `/coworking/${town.slug}/` }] : []),
+];
+
+// Long town lists are cut to the first four in descriptions (search engines show about 155 characters).
+const townList = townNames.length > 4 ? `${townNames.slice(0, 3).join(', ')} and more` : listOf(townNames);
+const what = n === 1 ? 'One coworking space' : `${n} coworking spaces`;
+const about = n === 1 ? 'What it feels like, what it offers, and where to check current rates.' : 'What each one feels like, what it offers, and where to check current rates.';
+
+let pageTitle: string, description: string, display: string, keyline: string, lede: string;
+if (town) {
+  const inHoods = hoods.length <= 3 ? `, in ${listOf(hoods)}` : '';
+  pageTitle = `${n === 1 ? 'Coworking' : 'Coworking Spaces'} in ${town.name}, BC · Built West`;
+  description = `${what} in ${town.name}, BC${inHoods}. ${about}`;
+  display = `Where ${town.name} builds.`;
+  keyline = `Coworking ${n === 1 ? 'space' : 'spaces'} in ${town.name}, BC`;
+  lede = `${what} in ${town.name}${inHoods}. ${about}`;
+} else {
+  const withTowns = `Coworking Spaces ${info.in}: ${townNames.join(', ')}`;
+  pageTitle = `${townNames.length > 1 && withTowns.length <= 48 ? withTowns : `Coworking Spaces ${info.in}`} · Built West`;
+  description = `${what} ${info.in}${townNames.length > 1 ? `, in ${townList}` : ''}. ${about}`;
+  display = info.where;
+  keyline = `Coworking spaces ${info.in}`;
+  lede = `${what} ${info.in}${townNames.length > 1 ? `, in ${listOf(townNames)}` : ''}. ${about}`;
+}
+---
+
+<CoworkingDirectory
+  spaces={spaces}
+  places={places}
+  region={region.name}
+  town={town?.name}
+  {pageTitle}
+  {description}
+  {display}
+  {keyline}
+  {lede}
+  {crumbs}
+/>
