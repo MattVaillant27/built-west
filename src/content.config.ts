@@ -41,7 +41,21 @@ export const OFFERS = {
   'private-office': 'Private offices',
   'virtual-address': 'Virtual address',
   membership: 'Membership by application',
+  'open-studio': 'Open studio',
 } as const;
+
+// Region order on /coworking/, with the main city of each (listed first in its region).
+export const REGIONS: { name: string; main?: string }[] = [
+  { name: 'Metro Vancouver', main: 'Vancouver' },
+  { name: 'Greater Victoria', main: 'Victoria' },
+  { name: 'Vancouver Island' },
+  { name: 'Sea to Sky' },
+  { name: 'Fraser Valley' },
+  { name: 'Okanagan', main: 'Kelowna' },
+  { name: 'Thompson-Shuswap', main: 'Kamloops' },
+  { name: 'Kootenays and Columbia', main: 'Nelson' },
+  { name: 'Northern BC', main: 'Prince George' },
+];
 
 const spaces = defineCollection({
   loader: glob({ pattern: '**/[^_]*.md', base: './src/content/spaces' }),
