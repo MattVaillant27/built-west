@@ -15,7 +15,7 @@ export const SITE = {
   nav: [
     { label: 'Episodes', href: '/episodes/' },
     { label: 'About', href: '/about/' },
-    { label: 'BC Co-working', href: '/coworking/' },
+    { label: 'BC Co-Working', href: '/coworking/' },
     { label: 'Contact', href: '/contact/' },
   ],
   // Empty strings are hidden.
