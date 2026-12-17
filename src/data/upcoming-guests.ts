@@ -4,6 +4,7 @@
 // where photo is an import from src/assets (supplied by Matt, never pulled from the web).
 // Always leave at least one placeholder so the section never goes quiet.
 import type { ImageMetadata } from 'astro';
+import brandonWright from '../assets/guests/brandon-wright.webp';
 
 export interface UpcomingGuest {
   announced: boolean;
@@ -15,4 +16,9 @@ export interface UpcomingGuest {
   photo?: ImageMetadata;
 }
 
-export const upcomingGuests: UpcomingGuest[] = [{ announced: false }, { announced: false }, { announced: false }];
+export const upcomingGuests: UpcomingGuest[] = [
+  // Approved: signed guest release (Drive: Podcast/Editorial/Brandon-Wright-BRNKL).
+  { announced: true, name: 'Brandon Wright', role: 'CEO', company: 'BRNKL', episode: 1, dateLine: 'January 12', photo: brandonWright },
+  { announced: false },
+  { announced: false },
+];

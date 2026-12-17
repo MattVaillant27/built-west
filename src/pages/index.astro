@@ -51,9 +51,9 @@ const intro = [
       fetchpriority="high"
     />
     <div class="wrap hero-copy">
-      <p class="eyebrow">{live ? 'New episode out now' : 'Launching January 2027'} · A BC Tech Podcast</p>
+      <p class="eyebrow">{live ? 'New episode out now' : 'Episode one · January 12'} · A BC Tech Podcast</p>
       <h1 class="display">Conversations with the people building BC tech about work, life, and the trade-offs nobody puts in the pitch deck.</h1>
-      <p class="lede">Every two weeks, host {SITE.host.name} sits down with BC’s founders, operators and investors for unhurried interviews about how things actually got built, and what it costs to build them.{!live && ' Episode one lands in January 2027.'}</p>
+      <p class="lede">Every two weeks, host {SITE.host.name} sits down with BC’s founders, operators and investors for unhurried interviews about how things actually got built, and what it costs to build them.{!live && ' Episode one, with Brandon Wright of BRNKL, lands January 12.'}</p>
       {live ? (
         <a class="btn btn--inv" href={`/episodes/${latest.id}/`}>Listen to episode {pad(latest.data.number)} <span class="arrow" aria-hidden="true"></span></a>
       ) : (
@@ -140,8 +140,8 @@ const intro = [
       <div class="wrap">
         <div class="coming-head">
           <p class="eyebrow eyebrow--muted">Who’s coming · Season 01</p>
-          <h2 class="h2">First guests, announced soon.</h2>
-          <p class="coming-body">We’re recording now with founders, operators and investors from across BC. As each conversation is confirmed, the name will land here — and in your inbox — ahead of January.</p>
+          <h2 class="h2">Season one starts January 12.</h2>
+          <p class="coming-body">We’re recording now with founders, operators and investors from across BC. As each conversation is confirmed, the name lands here and in your inbox.</p>
         </div>
         <ul class="coming">
           {upcomingGuests.map((g) => (
